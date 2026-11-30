@@ -1,0 +1,8 @@
+# Maven build output
+spring-boot-app/target/
+
+# Java compiled files
+*.class
+
+# Logs
+*.log
