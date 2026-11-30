@@ -1,5 +1,4 @@
-
-name: Spring Boot CI Pipeline
+name: Spring Boot CI/CD Pipeline
 
 on:
   push:
@@ -14,7 +13,7 @@ permissions:
 
 jobs:
   build-and-test:
-    name: Build, Test and SonarQube Analysis
+    name: Build, Test and SonarCloud Analysis
     runs-on: ubuntu-latest
 
     steps:
@@ -30,7 +29,7 @@ jobs:
           java-version: '11'
           cache: maven
 
-      - name: Build, Test and SonarQube Analysis
+      - name: Build, Test and SonarCloud Analysis
         working-directory: spring-boot-app
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -53,6 +52,9 @@ jobs:
     needs: build-and-test
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
+
+    outputs:
+      image_tag: ${{ steps.image.outputs.tag }}
 
     steps:
       - name: Checkout source code
@@ -83,3 +85,32 @@ jobs:
           context: ./spring-boot-app
           push: true
           tags: rishikantkumar/ultimate-cicd:${{ steps.image.outputs.tag }}
+
+  update-kubernetes-manifest:
+    name: Update Kubernetes Image Tag
+    needs: docker-build-and-push
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Update deployment image
+        env:
+          IMAGE_TAG: ${{ needs.docker-build-and-push.outputs.image_tag }}
+        run: |
+          sed -i "s|image: rishikantkumar/ultimate-cicd:.*|image: rishikantkumar/ultimate-cicd:${IMAGE_TAG}|" spring-boot-app-manifests/deployment.yml
+
+      - name: Commit and push manifest update
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add spring-boot-app-manifests/deployment.yml
+          git commit -m "chore: update Kubernetes image to ${GITHUB_SHA::7}" || echo "No manifest changes"
+          git push origin HEAD:main
