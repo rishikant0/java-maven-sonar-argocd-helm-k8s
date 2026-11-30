@@ -14,12 +14,14 @@ permissions:
 
 jobs:
   build-and-test:
-    name: Build and Test Spring Boot
+    name: Build, Test and SonarQube Analysis
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout source code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Java 11
         uses: actions/setup-java@v4
@@ -32,8 +34,22 @@ jobs:
         working-directory: spring-boot-app
         run: mvn clean verify
 
+      - name: SonarQube Cloud Analysis
+        uses: SonarSource/sonarqube-scan-action@v5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >
+            -Dsonar.organization=rishikant0
+            -Dsonar.projectKey=rishikant0_java-maven-sonar-argocd-helm-k8s
+            -Dsonar.sources=src/main
+            -Dsonar.tests=src/test
+            -Dsonar.java.binaries=target/classes
+            -Dsonar.java.test.binaries=target/test-classes
+            -Dsonar.host.url=https://sonarcloud.io
+        working-directory: spring-boot-app
+
       - name: Upload application JAR
-        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: spring-boot-jar
@@ -45,9 +61,6 @@ jobs:
     needs: build-and-test
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
-
-    permissions:
-      contents: read
 
     steps:
       - name: Checkout source code
@@ -78,3 +91,4 @@ jobs:
           context: ./spring-boot-app
           push: true
           tags: rishikantkumar/ultimate-cicd:${{ steps.image.outputs.tag }}
+
