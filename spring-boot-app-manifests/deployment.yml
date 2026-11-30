@@ -20,7 +20,7 @@ spec:
     spec:
       containers:
         - name: spring-boot-app
-          image: rishikantkumar/ultimate-cicd:9
+          image: rishikantkumar/ultimate-cicd:35abb65
           imagePullPolicy: Always
           ports:
             - containerPort: 8080
